@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AKI Solar System | ROI Calculator</title>
+    
+    <style>
+        /* ========================================
+        1. DESIGN TOKENS (CSS Variables)
+        ========================================
+        */
+        :root {
+            /* Palette */
+            --primary: #0ea5e9;       /* Solar Sky Blue */
+            --primary-dark: #0284c7;
+            --secondary: #0f172a;     /* Deep Slate */
+            --accent: #f59e0b;        /* Solar Amber */
+            --success: #10b981;
+            --danger: #ef4444;
+            --bg-light: #f8fafc;
+            --bg-white: #ffffff;
+            --text-main: #334155;
+            --text-light: #64748b;
+            
+            /* Spacing */
+            --space-xs: 0.5rem;
+            --space-sm: 1rem;
+            --space-md: 2rem;
+            --space-lg: 4rem;
+            
+            /* UI Elements */
+            --radius-md: 12px;
+            --radius-lg: 24px;
+            --shadow-sm: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 20px 25px -5px rgb(0 0 0 / 0.1);
+            --transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* ========================================
+        2. BASE STYLES & RESET
+        ========================================
+        */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            color: var(--text-main);
+            background-color: var(--bg-light);
+            /* Optional: Snap scrolling for slide effect */
+            scroll-snap-type: y mandatory;
+        }
+
+        body {
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        h1, h2, h3 {
+            color: var(--secondary);
+            font-weight: 700;
+            line-height: 1.1;
+        }
+
+        h1 { font-size: clamp(2.5rem, 5vw, 4rem); }
+        h2 { font-size: clamp(1.8rem, 3vw, 2.5rem); margin-bottom: var(--space-md); }
+        h3 { font-size: 1.25rem; margin-bottom: var(--space-sm); }
+
+        p { margin-bottom: 1rem; color: var(--text-light); }
+
+        /* ========================================
+        3. LAYOUT UTILITIES
+        ========================================
+        */
+        .section {
+            min-height: 100vh;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: var(--space-md);
+            scroll-snap-align: start;
+            position: relative;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--space-md);
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: var(--space-md);
+        }
+
+        @media (max-width: 768px) {
+            .grid-2, .grid-3 { grid-template-columns: 1fr; }
+            .section { padding: var(--space-sm); height: auto; min-height: 100vh; }
+        }
+
+        /* ========================================
+        4. COMPONENT LIBRARY
+        ========================================
+        */
+        
+        /* -- Cards -- */
+        .card {
+            background: var(--bg-white);
+            border-radius: var(--radius-md);
+            padding: var(--space-md);
+            box-shadow: var(--shadow-sm);
+            border: 1px solid rgba(0,0,0,0.05);
+            transition: var(--transition);
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .card.highlight {
+            border-left: 5px solid var(--primary);
+        }
+
+        .card.danger {
+            border-left: 5px solid var(--danger);
+        }
+
+        /* -- Badges & Icons -- */
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-bottom: var(--space-sm);
+        }
+        .badge-success { background: #dcfce7; color: #166534; }
+        .badge-danger { background: #fee2e2; color: #991b1b; }
+
+        .check-icon { color: var(--success); font-weight: bold; margin-right: 0.5rem; }
+        .cross-icon { color: var(--danger); font-weight: bold; margin-right: 0.5rem; }
+
+        /* -- Bar Charts (Pure CSS) -- */
+        .chart-container {
+            margin-top: var(--space-md);
+        }
+        .bar-group {
+            margin-bottom: 1.5rem;
+        }
+        .bar-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        .bar-bg {
+            height: 12px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+        .bar-fill {
+            height: 100%;
+            border-radius: 10px;
+            width: 0%; /* JS will animate this */
+            transition: width 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .fill-aki { background: var(--success); }
+        .fill-comp { background: var(--danger); }
+        .fill-elec { background: var(--accent); }
+
+        /* -- Comparison Table -- */
+        .scope-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--bg-white);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+        }
+        .scope-table th, .scope-table td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .scope-table th {
+            background: var(--secondary);
+            color: white;
+            font-weight: 600;
+        }
+        .scope-table tr:last-child td { border-bottom: none; }
+        .col-aki { background-color: #f0fdf4; font-weight: 600; color: #166534; }
+
+        /* -- Calculator Interface (Advanced) -- */
+        .calc-box {
+            background: var(--secondary);
+            color: white;
+            padding: var(--space-md);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+        }
+        
+        .calc-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .input-group label {
+            display: block;
+            font-size: 0.85rem;
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 0.5rem;
+        }
+        
+        .calc-input-field {
+            width: 100%;
+            padding: 0.75rem;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(0,0,0,0.2);
+            color: white;
+            font-weight: 600;
+        }
+        
+        input[type=range] {
+            width: 100%;
+            accent-color: var(--accent);
+            margin: 10px 0;
+        }
+
+        .calc-results-panel {
+            background: rgba(255,255,255,0.1);
+            border-radius: var(--radius-md);
+            padding: 1.5rem;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .result-item h4 {
+            color: rgba(255,255,255,0.6);
+            font-size: 0.85rem;
+            margin-bottom: 0.25rem;
+            font-weight: 400;
+        }
+        
+        .result-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: white;
+        }
+        
+        .highlight-value {
+            color: var(--accent);
+            font-size: 2rem;
+        }
+
+        @media (max-width: 600px) {
+            .calc-grid, .calc-results-panel { grid-template-columns: 1fr; }
+        }
+
+        /* ========================================
+        5. ANIMATION LAYER
+        ========================================
+        */
+        .fade-in {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+        }
+
+        .fade-in.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Staggered delays for children */
+        .delay-1 { transition-delay: 0.1s; }
+        .delay-2 { transition-delay: 0.2s; }
+        .delay-3 { transition-delay: 0.3s; }
+
+        /* Navigation Dots */
+        .nav-dots {
+            position: fixed;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 100;
+        }
+        .dot {
+            width: 10px;
+            height: 10px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 50%;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .dot.active {
+            background: var(--primary);
+            transform: scale(1.3);
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Navigation Dots (Generated by JS) -->
+    <div class="nav-dots" id="navDots"></div>
+
+    <!-- 
+    SLIDE 1: HERO / SYSTEM OVERVIEW 
+    -->
+    <section class="section" id="intro">
+        <div class="container">
+            <div class="grid-2 fade-in">
+                <div>
+                    <span class="badge badge-success">New Generation Technology</span>
+                    <h1>AKI Solar Thermal System</h1>
+                    <p style="font-size: 1.25rem; margin-top: 1rem;">
+                        The superior direct heating accumulation system designed for hospitality and professional facilities.
+                    </p>
+                    <div style="margin-top: 2rem;">
+                        <div class="card highlight" style="margin-bottom: 1rem;">
+                            <h3>✔ Heating Principle</h3>
+                            <p>Direct accumulation. Solar energy acts directly on storage.</p>
+                        </div>
+                        <div class="card">
+                            <h3>✔ Energy Source</h3>
+                            <p>Clean solar priority with high-efficiency <strong>1.2 kW</strong> backup.</p>
+                        </div>
+                    </div>
+                </div>
+                <div style="display: flex; align-items: center; justify-content: center; background: #e0f2fe; border-radius: var(--radius-lg);">
+                    <!-- Abstract Visualization of Tank -->
+                    <div style="text-align: center; padding: 2rem;">
+                        <div style="width: 200px; height: 200px; background: white; border-radius: 50%; margin: 0 auto; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border: 4px solid var(--primary);">
+                            <div style="font-weight: bold; color: var(--primary);">AKI Round Form</div>
+                        </div>
+                        <p style="margin-top: 1rem; font-weight: 600;">Zero Freeze Risk</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 
+    SLIDE 2: TECHNICAL COMPARISON 
+    -->
+    <section class="section" id="technical">
+        <div class="container">
+            <h2 class="fade-in">Technical Superiority</h2>
+            <div class="grid-3">
+                <!-- AKI -->
+                <div class="card highlight fade-in delay-1">
+                    <h3>✔ AKI System</h3>
+                    <ul style="list-style: none; margin-top: 1rem;">
+                        <li><span class="check-icon">✔</span> <strong>Tank:</strong> Glass-lined Carbon Steel</li>
+                        <li><span class="check-icon">✔</span> <strong>Form:</strong> Round (Pressure resistant)</li>
+                        <li><span class="check-icon">✔</span> <strong>Insulation:</strong> PU 45 kg/m³ (30mm)</li>
+                        <li><span class="check-icon">✔</span> <strong>Protection:</strong> Double Enamel (No Maintenance)</li>
+                    </ul>
+                </div>
+
+                <!-- Competitor -->
+                <div class="card danger fade-in delay-2">
+                    <h3>✖ Solar Collector</h3>
+                    <ul style="list-style: none; margin-top: 1rem;">
+                        <li><span class="cross-icon">✖</span> <strong>Tank:</strong> Enamel Powder</li>
+                        <li><span class="cross-icon">✖</span> <strong>Form:</strong> Standard</li>
+                        <li><span class="cross-icon">✖</span> <strong>Insulation:</strong> Standard</li>
+                        <li><span class="cross-icon">✖</span> <strong>Protection:</strong> Magnesium Rods (Annual change)</li>
+                    </ul>
+                </div>
+
+                <!-- Electric -->
+                <div class="card fade-in delay-3">
+                    <h3>Traditional Electric</h3>
+                    <ul style="list-style: none; margin-top: 1rem;">
+                        <li><span class="cross-icon">✖</span> <strong>Tank:</strong> Polished Enamel</li>
+                        <li><span class="cross-icon">✖</span> <strong>Energy:</strong> 100% Electric</li>
+                        <li><span class="cross-icon">✖</span> <strong>Backup:</strong> 1.5 kW constant</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 
+    SLIDE 3: ENERGY & ROI (UPDATED) 
+    -->
+    <section class="section" id="efficiency">
+        <div class="container">
+            <div class="grid-2">
+                <div class="fade-in">
+                    <h2>Energy & Efficiency</h2>
+                    <p>AKI's 1.2 kW backup requires nearly 65% less power than the collector's 3.5 kW backup.</p>
+                    
+                    <div class="chart-container">
+                        <!-- Chart 1 -->
+                        <div class="bar-group">
+                            <div class="bar-label">
+                                <span>AKI Backup Power</span>
+                                <span>1.2 kW</span>
+                            </div>
+                            <div class="bar-bg">
+                                <div class="bar-fill fill-aki" data-width="34"></div>
+                            </div>
+                        </div>
+
+                        <!-- Chart 2 -->
+                        <div class="bar-group">
+                            <div class="bar-label">
+                                <span>Trad. Electric</span>
+                                <span>1.5 kW</span>
+                            </div>
+                            <div class="bar-bg">
+                                <div class="bar-fill fill-elec" data-width="42"></div>
+                            </div>
+                        </div>
+
+                        <!-- Chart 3 -->
+                        <div class="bar-group">
+                            <div class="bar-label">
+                                <span>Solar Collector Backup</span>
+                                <span>3.5 kW</span>
+                            </div>
+                            <div class="bar-bg">
+                                <div class="bar-fill fill-comp" data-width="100"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LOGIC MODULE: ROI CALCULATOR -->
+                <div class="calc-box fade-in delay-2">
+                    <h3 style="margin-bottom: 1.5rem;">📊 ROI & Payback Calculator</h3>
+                    
+                    <!-- INPUTS GRID -->
+                    <div class="calc-grid">
+                        <div class="input-group">
+                            <label>AKI System Cost (€)</label>
+                            <input type="number" id="akiCost" value="2500" class="calc-input-field">
+                        </div>
+                        <div class="input-group">
+                            <label>Competitor System Cost (€)</label>
+                            <input type="number" id="compCost" value="1500" class="calc-input-field">
+                        </div>
+                        <div class="input-group">
+                            <label>Electricity Rate (€/kWh)</label>
+                            <input type="number" id="elecRate" value="0.25" step="0.01" class="calc-input-field">
+                        </div>
+                        <div class="input-group">
+                            <label>Competitor Maintenance (€/yr)</label>
+                            <input type="number" id="maintCost" value="150" class="calc-input-field">
+                        </div>
+                    </div>
+
+                    <div class="input-group" style="margin-bottom: 1.5rem;">
+                        <label>Daily Backup Usage: <strong id="hoursDisplay" style="color: white;">4</strong> Hours</label>
+                        <input type="range" id="hoursInput" min="1" max="12" value="4">
+                    </div>
+
+                    <!-- OUTPUTS GRID -->
+                    <div class="calc-results-panel">
+                        <div class="result-item">
+                            <h4>Monthly Cost (AKI)</h4>
+                            <div class="result-value">€ <span id="monthlyCostAKI">0</span></div>
+                        </div>
+                        <div class="result-item">
+                            <h4>Annual Savings</h4>
+                            <div class="result-value highlight-value">€ <span id="annualSavings">0</span></div>
+                        </div>
+                        <div class="result-item">
+                            <h4>Payback Period</h4>
+                            <div class="result-value"><span id="paybackPeriod">0</span> Years</div>
+                        </div>
+                        <div class="result-item">
+                            <h4>ROI %</h4>
+                            <div class="result-value" style="color: var(--success);"><span id="roiPercent">0</span>%</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 
+    SLIDE 4: RELIABILITY & INSTALLATION 
+    -->
+    <section class="section" id="reliability">
+        <div class="container">
+            <h2 class="fade-in">Reliability & Durability</h2>
+            <div class="grid-3">
+                <div class="card fade-in delay-1">
+                    <div style="font-size: 2rem; margin-bottom: 1rem;">💨</div>
+                    <h3>Wind Safety</h3>
+                    <p><strong>AKI:</strong> Engineered to reduce "Sail Effect". Protects structural integrity.</p>
+                    <p style="margin-top:0.5rem; font-size: 0.9rem; color: var(--danger);"><strong>Others:</strong> High resistance/risk.</p>
+                </div>
+                <div class="card fade-in delay-2">
+                    <div style="font-size: 2rem; margin-bottom: 1rem;">❄️</div>
+                    <h3>Freeze Protection</h3>
+                    <p><strong>AKI:</strong> Round tank form eliminates breakage risk naturally.</p>
+                    <p style="margin-top:0.5rem; font-size: 0.9rem; color: var(--danger);"><strong>Others:</strong> Collector design prone to breakage.</p>
+                </div>
+                <div class="card fade-in delay-3">
+                    <div style="font-size: 2rem; margin-bottom: 1rem;">🌊</div>
+                    <h3>Corrosion</h3>
+                    <p><strong>AKI:</strong> Double Enamel. No maintenance.</p>
+                    <p style="margin-top:0.5rem; font-size: 0.9rem; color: var(--danger);"><strong>Others:</strong> Magnesium rod replacement every 12 months.</p>
+                </div>
+            </div>
+
+            <div class="card highlight fade-in" style="margin-top: var(--space-md);">
+                <h3>Commercial Impact</h3>
+                <div class="grid-2">
+                    <div>
+                        <h4>Warranty</h4>
+                        <div style="display: flex; gap: 1rem; align-items: baseline;">
+                            <span style="font-size: 2rem; font-weight: 700; color: var(--success);">5 Years</span>
+                            <span>AKI System</span>
+                        </div>
+                    </div>
+                    <div>
+                        <h4>Maintenance TCO</h4>
+                        <p><strong>AKI:</strong> Low (No annual parts)</p>
+                        <p><strong>Collector:</strong> High (Annual labor + parts)</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 
+    SLIDE 5: SUMMARY TABLE 
+    -->
+    <section class="section" id="summary">
+        <div class="container fade-in">
+            <h2>Comparative Summary</h2>
+            <div style="overflow-x: auto;">
+                <table class="scope-table">
+                    <thead>
+                        <tr>
+                            <th>Feature</th>
+                            <th>AKI (Our System)</th>
+                            <th>Solar Collector</th>
+                            <th>Traditional Electric</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Heating Method</td>
+                            <td class="col-aki">Direct Solar ✔</td>
+                            <td>Indirect Solar ✖</td>
+                            <td>Direct Electrical ✖</td>
+                        </tr>
+                        <tr>
+                            <td>Backup Power</td>
+                            <td class="col-aki">1.2 kW ✔</td>
+                            <td>3.5 kW ✖</td>
+                            <td>1.5 kW</td>
+                        </tr>
+                        <tr>
+                            <td>Maintenance</td>
+                            <td class="col-aki">Minimal ✔</td>
+                            <td>Annual Mag. Rods ✖</td>
+                            <td>Minimal</td>
+                        </tr>
+                        <tr>
+                            <td>Anti-Corrosion</td>
+                            <td class="col-aki">Double Enamel ✔</td>
+                            <td>Magnesium Rod ✖</td>
+                            <td>Enamel Polished</td>
+                        </tr>
+                        <tr>
+                            <td>Freeze Safety</td>
+                            <td class="col-aki">Round Tank (Zero Risk) ✔</td>
+                            <td>High Risk ✖</td>
+                            <td>N/A</td>
+                        </tr>
+                        <tr>
+                            <td>Wind Safety</td>
+                            <td class="col-aki">Low Sail Effect ✔</td>
+                            <td>High Sail Effect ✖</td>
+                            <td>N/A</td>
+                        </tr>
+                        <tr>
+                            <td>CO₂ Footprint</td>
+                            <td class="col-aki">Lowest ✔</td>
+                            <td>Medium</td>
+                            <td>Highest ✖</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- 
+    SLIDE 6: VERDICT 
+    -->
+    <section class="section" id="verdict" style="background: var(--secondary); color: white;">
+        <div class="container fade-in">
+            <h2 style="color: white;">Final Verdict</h2>
+            
+            <div class="grid-3">
+                <div style="border-top: 4px solid var(--primary); padding-top: 1rem;">
+                    <h3 style="color: var(--primary);">Technical</h3>
+                    <p style="color: rgba(255,255,255,0.8);">Superior thermal enclosure engineering. Glass-lined carbon steel and high-density PU insulation provide unmatched efficiency.</p>
+                </div>
+                <div style="border-top: 4px solid var(--success); padding-top: 1rem;">
+                    <h3 style="color: var(--success);">Business (TCO)</h3>
+                    <p style="color: rgba(255,255,255,0.8);">The only professional choice. Combines solar savings with zero-maintenance anti-corrosion technology.</p>
+                </div>
+                <div style="border-top: 4px solid var(--accent); padding-top: 1rem;">
+                    <h3 style="color: var(--accent);">Environmental</h3>
+                    <p style="color: rgba(255,255,255,0.8);">Highest CO₂ reduction potential. Replaces 100% electrical reliance with clean solar energy and recyclable materials.</p>
+                </div>
+            </div>
+
+            <div style="margin-top: 4rem; text-align: center;">
+                <h1 style="color: white; font-size: 2rem;">Why AKI Wins?</h1>
+                <p style="color: rgba(255,255,255,0.6); max-width: 600px; margin: 1rem auto;">
+                    Maintenance-free anti-corrosion + Structural wind safety + Anti-freeze security.
+                    <br><strong>All in one compact package.</strong>
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        /*
+        ========================================
+        6. JAVASCRIPT BEHAVIOR LAYER
+        ========================================
+        */
+
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // --- A) SCROLL ENGINE ---
+            const observerOptions = { threshold: 0.15, rootMargin: "0px" };
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                        if(entry.target.querySelector('.bar-fill')) animateCharts(entry.target);
+                    }
+                });
+            }, observerOptions);
+
+            document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+
+            // --- B) DATA-DRIVEN UI (Charts) ---
+            function animateCharts(section) {
+                const bars = section.querySelectorAll('.bar-fill');
+                bars.forEach(bar => {
+                    bar.style.width = bar.getAttribute('data-width') + '%';
+                });
+            }
+
+            // --- C) ROI CALCULATOR ENGINE ---
+            const inputs = {
+                akiCost: document.getElementById('akiCost'),
+                compCost: document.getElementById('compCost'),
+                elecRate: document.getElementById('elecRate'),
+                maintCost: document.getElementById('maintCost'),
+                hours: document.getElementById('hoursInput')
+            };
+
+            const displays = {
+                hours: document.getElementById('hoursDisplay'),
+                monthlyCostAKI: document.getElementById('monthlyCostAKI'),
+                annualSavings: document.getElementById('annualSavings'),
+                payback: document.getElementById('paybackPeriod'),
+                roi: document.getElementById('roiPercent')
+            };
+
+            const CONSTANTS = {
+                AKI_KW: 1.2,
+                COMP_KW: 3.5
+            };
+
+            function calculateROI() {
+                // 1. Read Inputs
+                const akiPrice = parseFloat(inputs.akiCost.value) || 0;
+                const compPrice = parseFloat(inputs.compCost.value) || 0;
+                const rate = parseFloat(inputs.elecRate.value) || 0;
+                const maint = parseFloat(inputs.maintCost.value) || 0;
+                const hours = parseInt(inputs.hours.value);
+
+                // Update UI Label
+                displays.hours.textContent = hours;
+
+                // 2. Calculations
+                // Monthly Cost AKI
+                const monthlyAki = (CONSTANTS.AKI_KW * hours * 30 * rate);
+                
+                // Monthly Cost Competitor
+                const monthlyComp = (CONSTANTS.COMP_KW * hours * 30 * rate);
+                
+                // Annual Energy Savings
+                const annualEnergySavings = (monthlyComp - monthlyAki) * 12;
+                
+                // Total Annual Benefit (Energy + Avoided Maintenance)
+                const totalAnnualSavings = annualEnergySavings + maint;
+
+                // Payback Period (Time to recover EXTRA investment)
+                const priceDiff = akiPrice - compPrice;
+                let payback = 0;
+                let roi = 0;
+
+                if (priceDiff <= 0) {
+                    payback = 0; // Immediate (Cheaper or same price)
+                    roi = 999; // Infinite ROI technically
+                } else {
+                    payback = priceDiff / totalAnnualSavings;
+                    // ROI % = (Annual Benefit / Total Investment) * 100
+                    roi = (totalAnnualSavings / akiPrice) * 100;
+                }
+
+                // 3. Update UI
+                animateValue(displays.monthlyCostAKI, monthlyAki);
+                animateValue(displays.annualSavings, totalAnnualSavings);
+                
+                displays.payback.textContent = payback > 0 ? payback.toFixed(1) : "Immediate";
+                displays.roi.textContent = roi > 900 ? ">999" : roi.toFixed(0);
+            }
+
+            function animateValue(obj, end) {
+                obj.innerHTML = Math.floor(end).toLocaleString();
+            }
+
+            // Event Listeners
+            Object.values(inputs).forEach(input => {
+                input.addEventListener('input', calculateROI);
+            });
+            
+            // Initial Calculation
+            calculateROI();
+
+            // --- D) NAVIGATION ---
+            const sections = document.querySelectorAll('section');
+            const navContainer = document.getElementById('navDots');
+            
+            sections.forEach((sec, index) => {
+                const dot = document.createElement('div');
+                dot.classList.add('dot');
+                if(index === 0) dot.classList.add('active');
+                dot.addEventListener('click', () => {
+                    sec.scrollIntoView({behavior: 'smooth'});
+                });
+                navContainer.appendChild(dot);
+            });
+        });
+    </script>
+</body>
+</html>
